@@ -21,3 +21,24 @@ def test_plaintext_password_is_rejected(client):
     # API przyjmuje tylko skrót - hasło w postaci jawnej musi zostać odrzucone
     response = client.post("/check", json={"hash": "123456"})
     assert response.status_code == 400
+
+def test_uppercase_hash_is_normalized(client):
+    # Ten sam skrót zapisany wielkimi literami - backend musi go znormalizować (.lower())
+    response = client.post("/check", json={"hash": LEAKED.upper()})
+    assert response.status_code == 200
+    assert response.get_json() == {"found": True}
+
+
+def test_too_short_hash_is_rejected(client):
+    response = client.post("/check", json={"hash": LEAKED[:39]})
+    assert response.status_code == 400
+
+
+def test_non_hex_hash_is_rejected(client):
+    response = client.post("/check", json={"hash": "g" * 40})
+    assert response.status_code == 400
+
+
+def test_body_without_json_is_rejected(client):
+    response = client.post("/check", data="to nie jest JSON")
+    assert response.status_code == 400
