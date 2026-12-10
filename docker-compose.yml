@@ -4,10 +4,18 @@ services:
     ports:
       - "8080:80"          # jedyny port opublikowany na hoście
     depends_on:
-      - backend            # nginx przy starcie musi znaleźć nazwę backend
+      backend:
+        condition: service_healthy            # nginx przy starcie musi znaleźć nazwę backend
 
   backend:
     build: ./backend
+    read_only: true               # system plików kontenera tylko do odczytu
+    tmpfs:
+      - /tmp                      # gunicorn potrzebuje zapisywalnego katalogu tymczasowego
+    cap_drop:
+      - ALL                       # odebranie wszystkich uprawnień jądra (capabilities)
+    security_opt:
+      - no-new-privileges:true    # proces nie może zyskać uprawnień (np. przez setuid)
     environment:
       DB_HOST: db
       DB_NAME: ${POSTGRES_DB}
@@ -16,7 +24,12 @@ services:
     depends_on:
       db:
         condition: service_healthy
-
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      
   db:
     image: postgres:16-alpine
     environment:
